@@ -1,0 +1,13 @@
+{
+	"branches": [
+		"main",
+		"master",
+		{ "name": "alpha", "prerelease": "alpha" }
+	],
+	"plugins": [
+		"./scripts/sr-alpha-analyze-commits.js",
+		"@semantic-release/release-notes-generator",
+		"@semantic-release/npm",
+		"@semantic-release/github"
+	]
+}
