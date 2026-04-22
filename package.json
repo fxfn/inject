@@ -24,7 +24,7 @@
 	"scripts": {
 		"test": "bun test",
 		"typecheck": "tsgo -p tsconfig.json --noEmit",
-		"build": "tsc -p tsconfig.build.json && bun build src/index.ts --target=bun --format=esm",
+		"build": "tsc -p tsconfig.build.json && bun build src/index.ts --target=bun --format=esm --outfile=dist/index.js",
 		"prepack": "bun run build"
 	},
 	"files": [
