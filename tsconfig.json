@@ -1,6 +1,7 @@
 {
 	"compilerOptions": {
 		"lib": ["DOM", "ESNext"],
+		"types": ["bun"],
 		"target": "ES2022",
 		"module": "NodeNext",
 		"moduleResolution": "NodeNext",
