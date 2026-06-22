@@ -1,7 +1,7 @@
 {
 	"name": "@fxfn/inject",
 	"description": "Zero-dependency basic DI framework using modern typescript@5 decorators.",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"publishConfig": {
 		"access": "public"
 	},
