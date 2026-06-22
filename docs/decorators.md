@@ -21,7 +21,7 @@ class CreateUserRoute extends IRoute {
 }
 ```
 
-The decorator rewrites the property getter to call `container.resolve(token)`. The service name is inferred from the owning class (`CreateUserRoute` in the example above) and forwarded to loggers.
+The decorator rewrites the property getter to call `container.resolve(token)`.
 
 ### Options
 

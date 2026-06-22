@@ -1,6 +1,5 @@
-import { describe, expect, it, mock } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { Container, container, inject, injectall } from "../src/container.js";
-import { ILogger } from "../src/interfaces/logger.js";
 
 // ── Test fixtures ──────────────────────────────────────────────────────
 
@@ -37,23 +36,6 @@ class Counter implements ICounter {
 		this.value++;
 	}
 }
-
-class FakeLogger implements ILogger {
-	calls: string[] = [];
-	constructor(public serviceName: string) {}
-	info(message: string) {
-		this.calls.push(`info:${message}`);
-	}
-	error(message: string) {
-		this.calls.push(`error:${message}`);
-	}
-}
-
-// Suppress console noise from the container's internal logger
-mock.module("console", () => ({
-	log: () => {},
-	error: () => {},
-}));
 
 // ── Container.register ─────────────────────────────────────────────────
 
@@ -161,6 +143,44 @@ describe("Container.resolve", () => {
 	});
 });
 
+// ── Container.resolveOptional ──────────────────────────────────────────
+
+describe("Container.resolveOptional", () => {
+	it("returns the instance when the token is registered", () => {
+		const c = new Container();
+		c.register(IGreeter, HelloGreeter);
+		expect(c.resolveOptional(IGreeter)).toBeInstanceOf(HelloGreeter);
+	});
+
+	it("returns undefined when the token is not registered", () => {
+		const c = new Container();
+		expect(c.resolveOptional(IGreeter)).toBeUndefined();
+	});
+
+	it("returns undefined when the requested tag has no match", () => {
+		const c = new Container();
+		c.register(IGreeter, HelloGreeter, { tag: "a" });
+		expect(c.resolveOptional(IGreeter, { tag: "missing" })).toBeUndefined();
+	});
+
+	it("resolves the tagged registration when present", () => {
+		const c = new Container();
+		c.register(IGreeter, HelloGreeter, { tag: "a" });
+		c.register(IGreeter, FormalGreeter, { tag: "b" });
+		expect(c.resolveOptional(IGreeter, { tag: "b" })).toBeInstanceOf(
+			FormalGreeter,
+		);
+	});
+
+	it("honors singleton lifetime", () => {
+		const c = new Container();
+		c.register(ICounter, Counter, { singleton: true });
+		const a = c.resolveOptional(ICounter);
+		const b = c.resolveOptional(ICounter);
+		expect(a).toBe(b);
+	});
+});
+
 // ── Tagged registrations ───────────────────────────────────────────────
 
 describe("tagged registrations", () => {
@@ -183,7 +203,7 @@ describe("tagged registrations", () => {
 	it("prefers untagged registration when no tag is requested", () => {
 		const c = new Container();
 		c.register(IGreeter, FormalGreeter, { tag: "formal" });
-		c.register(IGreeter, HelloGreeter); // untagged
+		c.register(IGreeter, HelloGreeter);
 		const result = c.resolve(IGreeter);
 		expect(result).toBeInstanceOf(HelloGreeter);
 	});
@@ -207,51 +227,6 @@ describe("tagged registrations", () => {
 		const y = c.resolve(ICounter, { tag: "y" });
 		expect(y.value).toBe(0);
 		expect(x.value).toBe(1);
-	});
-});
-
-// ── ILogger special path ───────────────────────────────────────────────
-
-describe("ILogger resolution", () => {
-	it("creates a logger with the given serviceName", () => {
-		const c = new Container();
-		c.register(ILogger, FakeLogger);
-		const logger = c.resolve(ILogger, { serviceName: "UserService" });
-		expect(logger).toBeInstanceOf(FakeLogger);
-		expect((logger as FakeLogger).serviceName).toBe("UserService");
-	});
-
-	it("caches loggers per serviceName", () => {
-		const c = new Container();
-		c.register(ILogger, FakeLogger);
-		const a = c.resolve(ILogger, { serviceName: "Auth" });
-		const b = c.resolve(ILogger, { serviceName: "Auth" });
-		expect(a).toBe(b);
-	});
-
-	it("creates separate loggers for different serviceNames", () => {
-		const c = new Container();
-		c.register(ILogger, FakeLogger);
-		const a = c.resolve(ILogger, { serviceName: "Auth" });
-		const b = c.resolve(ILogger, { serviceName: "Billing" });
-		expect(a).not.toBe(b);
-		expect((a as FakeLogger).serviceName).toBe("Auth");
-		expect((b as FakeLogger).serviceName).toBe("Billing");
-	});
-
-	it("uses a non-constructor logger implementation as-is", () => {
-		const c = new Container();
-		const prebuilt = new FakeLogger("static");
-		c.register(ILogger, prebuilt);
-		const logger = c.resolve(ILogger, { serviceName: "SomeService" });
-		expect(logger).toBe(prebuilt);
-	});
-
-	it("falls through to normal resolution without serviceName context", () => {
-		const c = new Container();
-		c.register(ILogger, FakeLogger);
-		const logger = c.resolve(ILogger);
-		expect(logger).toBeInstanceOf(FakeLogger);
 	});
 });
 
@@ -323,6 +298,45 @@ describe("Container.resolveAll", () => {
 		expect((all[0] as IGreeter).greet()).toBe("hello");
 		expect((all[1] as IGreeter).greet()).toBe("good day");
 	});
+
+	it("filters by tag when options.tag is set", () => {
+		const c = new Container();
+		c.register(IGreeter, HelloGreeter, { tag: "a" });
+		c.register(IGreeter, FormalGreeter, { tag: "b" });
+		c.register(IGreeter, CasualGreeter, { tag: "a" });
+
+		const a = c.resolveAll(IGreeter, { tag: "a" });
+		expect(a).toHaveLength(2);
+		expect(a[0]).toBeInstanceOf(HelloGreeter);
+		expect(a[1]).toBeInstanceOf(CasualGreeter);
+
+		const b = c.resolveAll(IGreeter, { tag: "b" });
+		expect(b).toHaveLength(1);
+		expect(b[0]).toBeInstanceOf(FormalGreeter);
+	});
+
+	it("excludes untagged registrations when filtering by tag", () => {
+		const c = new Container();
+		c.register(IGreeter, HelloGreeter);
+		c.register(IGreeter, FormalGreeter, { tag: "x" });
+
+		const tagged = c.resolveAll(IGreeter, { tag: "x" });
+		expect(tagged).toHaveLength(1);
+		expect(tagged[0]).toBeInstanceOf(FormalGreeter);
+	});
+
+	it("returns empty array when no registrations match the tag", () => {
+		const c = new Container();
+		c.register(IGreeter, HelloGreeter, { tag: "x" });
+		expect(c.resolveAll(IGreeter, { tag: "missing" })).toEqual([]);
+	});
+
+	it("returns all entries (tagged and untagged) when no tag is requested", () => {
+		const c = new Container();
+		c.register(IGreeter, HelloGreeter);
+		c.register(IGreeter, FormalGreeter, { tag: "x" });
+		expect(c.resolveAll(IGreeter)).toHaveLength(2);
+	});
 });
 
 // ── Decorators ─────────────────────────────────────────────────────────
@@ -349,18 +363,6 @@ describe("@inject decorator", () => {
 		const svc = new MyService();
 		expect(svc.greeter).toBeInstanceOf(FormalGreeter);
 	});
-
-	it("passes the host class name as serviceName for ILogger", () => {
-		container.register(ILogger, FakeLogger);
-
-		class OrderService {
-			@inject(ILogger) accessor logger!: ILogger;
-		}
-
-		const svc = new OrderService();
-		expect(svc.logger).toBeInstanceOf(FakeLogger);
-		expect((svc.logger as FakeLogger).serviceName).toBe("OrderService");
-	});
 });
 
 describe("@injectall decorator", () => {
@@ -374,6 +376,22 @@ describe("@injectall decorator", () => {
 		const o = new Orchestrator();
 		const greetings = o.greeters.map((g) => g.greet());
 		expect(greetings).toContain("yo");
+	});
+
+	it("resolves only tagged implementations when a tag is provided", () => {
+		const token = Symbol("scoped-greeters");
+		container.register(token, HelloGreeter, { tag: "alpha" });
+		container.register(token, FormalGreeter, { tag: "beta" });
+		container.register(token, CasualGreeter, { tag: "alpha" });
+
+		class Orchestrator {
+			@injectall(token, { tag: "alpha" }) accessor greeters!: IGreeter[];
+		}
+
+		const o = new Orchestrator();
+		expect(o.greeters).toHaveLength(2);
+		const greetings = o.greeters.map((g) => g.greet()).sort();
+		expect(greetings).toEqual(["hello", "yo"]);
 	});
 });
 

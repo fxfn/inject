@@ -58,7 +58,6 @@ const svc = container.resolve(IUserService);
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `serviceName` | `string` | Passed to logger implementations so each consumer gets a named logger |
 | `tag` | `string` | Selects a specific tagged registration |
 
 ```ts

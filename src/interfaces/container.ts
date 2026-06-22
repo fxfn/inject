@@ -15,7 +15,11 @@ export type RegistrationOptions = {
 };
 
 export type ResolveContext = {
-	serviceName?: string;
+	tag?: string;
+};
+
+export type ResolveAllOptions = {
+	/** When set, only registrations matching this tag are returned. Untagged registrations are excluded. */
 	tag?: string;
 };
 
@@ -31,8 +35,18 @@ export abstract class IContainer {
 	// Overload for symbol tokens - requires explicit type parameter
 	abstract resolve<T>(token: symbol, context?: ResolveContext): T;
 
+	// Like resolve, but returns undefined instead of throwing when unregistered
+	abstract resolveOptional<T>(
+		token: Constructor<T>,
+		context?: ResolveContext,
+	): T | undefined;
+	abstract resolveOptional<T>(
+		token: symbol,
+		context?: ResolveContext,
+	): T | undefined;
+
 	// Overload for Constructor tokens
-	abstract resolveAll<T>(token: Constructor<T>): T[];
+	abstract resolveAll<T>(token: Constructor<T>, options?: ResolveAllOptions): T[];
 	// Overload for symbol tokens
-	abstract resolveAll<T>(token: symbol): T[];
+	abstract resolveAll<T>(token: symbol, options?: ResolveAllOptions): T[];
 }
