@@ -72,3 +72,16 @@ When resolving without a tag, the first untagged registration wins. If none is u
 |-------|-------------|
 | [Container](./docs/container.md) | `register`, `resolve`, `resolveAll`, singleton and transient lifetimes |
 | [Decorators](./docs/decorators.md) | `@inject`, `@injectall`, tagged injection, lazy resolution |
+
+## AI agent skills
+
+Agent skills for `@fxfn/inject` live in the shared [fxfn/skills](https://github.com/fxfn/skills) repository, alongside the skills for `@fxfn/router`, `@fxfn/dal`, and `@fxfn/disco`.
+
+| Skill | Use for |
+|-------|---------|
+| `inject-container-setup` | Registering/resolving services, tokens, lifetimes, tags |
+| `inject-decorators` | `@inject` / `@injectall`, the `accessor` keyword, tsconfig |
+
+```sh
+git clone https://github.com/fxfn/skills.git .claude/skills/fxfn   # or .cursor/skills/fxfn
+```
